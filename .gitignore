@@ -1,0 +1,36 @@
+# Configuration files (user-specific, should not be committed)
+config.json
+~/.meraki_config
+.config/meraki/config.json
+
+# Build artifacts only (keep build scripts)
+build/.venv/
+build/*/dist/
+
+# Virtual environments
+venv/
+env/
+
+# PyInstaller
+dist/
+*.spec
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Backups
+*.bak
