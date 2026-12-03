@@ -4,8 +4,8 @@ config.json
 .config/meraki/config.json
 
 # Build artifacts only (keep build scripts)
-build/windows
-build/linux
+build/windows/
+build/linux/
 
 # Virtual environments
 venv/
