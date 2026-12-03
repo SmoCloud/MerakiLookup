@@ -4,8 +4,7 @@ config.json
 .config/meraki/config.json
 
 # Build artifacts only (keep build scripts)
-build/.venv/
-build/*/dist/
+build/
 
 # Virtual environments
 venv/
@@ -34,3 +33,6 @@ Thumbs.db
 
 # Backups
 *.bak
+
+# Claude Garbage
+*.claude/
