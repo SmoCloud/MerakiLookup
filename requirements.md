@@ -7,7 +7,7 @@
 - Refresh cached network, device, port, client, and VLAN data for each selected action
 - Enter `q` at any prompt to quit the program
 - On first run, securely prompt for the user's Meraki API key and save it in that Windows user's Credential Manager after the key is accepted by the Dashboard API
-- Build a standalone Windows executable by running `.\build.ps1`; the resulting `dist\MerakiLookup.exe` does not contain or share API keys
+- Build a standalone Windows executable by running `.\build.ps1`; the resulting `build\windows\dist\MerakiLookup.exe` does not contain or share API keys
 - Build a Windows installer by running `.\build-installer.ps1` after installing Inno Setup 6; it installs to `C:\Program Files\Meraki` and offers an optional System PATH checkbox
 - Search one free-text query across partial IPs, MACs, switch port names, and client descriptions on the selected network
   - Search client history for up to 31 days, including offline clients; show status, last-seen time, and last reported location
@@ -49,9 +49,9 @@
 - ### Windows executable build
 
   - Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1` from the project folder if PowerShell blocks local scripts
-  - The build script creates a local `.build-venv` and installs the pinned dependencies from `requirements-build.txt`
-  - The executable is written to `dist\MerakiLookup.exe`
+  - The build script creates a local `build\windows\.venv` and installs the pinned dependencies from `requirements-build.txt`
+  - The executable is written to `build\windows\dist\MerakiLookup.exe`
   - Each coworker enters their own API key the first time they run the executable; the key is stored per Windows user in Credential Manager
-  - First create `dist\MerakiLookup.exe` with `.\build.ps1`, then install Inno Setup 6 or 7 and run `.\build-installer.ps1` to create `dist\MerakiLookup-Setup.exe`
+  - First create `build\windows\dist\MerakiLookup.exe` with `.\build.ps1`, then install Inno Setup 6 or 7 and run `.\build-installer.ps1` to create `dist\MerakiLookup-Setup.exe`
   - The installer requires administrator approval, installs under `C:\Program Files\Meraki`, and optionally adds that directory to the System PATH
   - The installer adds a Start Menu shortcut; uninstalling removes the PATH entry if it is present

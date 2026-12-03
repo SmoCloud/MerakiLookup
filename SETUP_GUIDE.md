@@ -22,7 +22,7 @@ Meraki Lookup is a CLI tool that provides easy access to Meraki Dashboard featur
 
 #### Option 1: Standalone Executable (Recommended)
 
-1. Run the build script to create `dist\MerakiLookup.exe`:
+1. Run the build script to create `build\windows\dist\MerakiLookup.exe`:
    ```powershell
    .\build.ps1
    ```
@@ -34,7 +34,7 @@ Meraki Lookup is a CLI tool that provides easy access to Meraki Dashboard featur
 
 3. Run the application:
    ```powershell
-   .\dist\MerakiLookup.exe
+   .\build\windows\dist\MerakiLookup.exe
    ```
 
 #### Option 2: From Source
@@ -148,7 +148,7 @@ Once configured, simply run:
 
 **Windows:**
 ```powershell
-.\dist\MerakiLookup.exe
+.\build\windows\dist\MerakiLookup.exe
 # or
 python meraki_lookup.py
 ```
@@ -216,7 +216,7 @@ Run setup again to provide a valid API key.
 |------|---------|-------|
 | Config | `%APPDATA%\Meraki\config.json` | `~/.config/meraki/config.json` |
 | Credentials | Windows Credential Manager | System Keyring |
-| Executable | `dist\MerakiLookup.exe` | `dist/MerakiLookup` |
+| Executable | `build\windows\dist\MerakiLookup.exe` | `dist/MerakiLookup` |
 
 ## Building from Source
 
@@ -228,7 +228,7 @@ pip install -r requirements-build.txt
 # Build
 .\build.ps1
 
-# Output: dist\MerakiLookup.exe
+# Output: build\windows\dist\MerakiLookup.exe
 ```
 
 ### Linux

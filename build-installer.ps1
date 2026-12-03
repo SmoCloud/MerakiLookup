@@ -21,8 +21,8 @@ if (-not $compilerPath) {
     throw "Inno Setup 6 or 7 was not found. Install Inno Setup from https://jrsoftware.org/isinfo.php and run this script again."
 }
 
-if (-not (Test-Path ".\dist\MerakiLookup.exe")) {
-    throw "dist\MerakiLookup.exe is missing. Build the application first with .\build.ps1."
+if (-not (Test-Path ".\build\windows\dist\MerakiLookup.exe" -PathType Leaf)) {
+    throw "build\windows\dist\MerakiLookup.exe is missing. Build the application first with .\build.ps1."
 }
 
 & $compilerPath ".\installer.iss"

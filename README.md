@@ -49,7 +49,7 @@ python meraki_lookup.py
 
 # 4. Build standalone executable (optional)
 .\build.ps1
-.\dist\MerakiLookup.exe
+.\build\windows\dist\MerakiLookup.exe
 ```
 
 ### Linux
@@ -130,7 +130,7 @@ chmod +x build.sh && ./build.sh
 |------|---------|-------|
 | Configuration | `%APPDATA%\Meraki\config.json` | `~/.config/meraki/config.json` |
 | Credentials | Windows Credential Manager | System Keyring |
-| Executable | `dist\MerakiLookup.exe` | `dist/MerakiLookup` |
+| Executable | `build\windows\dist\MerakiLookup.exe` | `dist/MerakiLookup` |
 
 ## 🛠️ For Existing Users
 

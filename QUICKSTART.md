@@ -34,7 +34,7 @@ python3 meraki_lookup.py
 .\build.ps1
 
 # Run executable
-.\dist\MerakiLookup.exe
+.\build\windows\dist\MerakiLookup.exe
 
 # Optional: Build installer (requires Inno Setup)
 .\build-installer.ps1
@@ -84,7 +84,7 @@ To view/delete saved credentials:
 | Item | Windows | Linux |
 |------|---------|-------|
 | Config | `%APPDATA%\Meraki\config.json` | `~/.config/meraki/config.json` |
-| Executable | `dist\MerakiLookup.exe` | `dist/MerakiLookup` |
+| Executable | `build\windows\dist\MerakiLookup.exe` | `dist/MerakiLookup` |
 | Source | Same directory | Same directory |
 
 ## ❓ Troubleshooting
