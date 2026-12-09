@@ -3,7 +3,9 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import MagicMock, patch
 
-from meraki_lookup import CLIENT_SEARCH_TIMESPAN, MerakiLookup, full_mac_address
+from meraki_lookup import (
+    CLIENT_SEARCH_TIMESPAN, MerakiLookup, full_mac_address, main, run_network_menu,
+)
 
 
 class LookupTests(unittest.TestCase):
@@ -121,6 +123,85 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(full_mac_address("001122334455"), "00:11:22:33:44:55")
         self.assertIsNone(full_mac_address("192.168.10.100"))
         self.assertIsNone(full_mac_address("00:11:22"))
+
+    def test_version_does_not_require_configuration_or_credentials(self) -> None:
+        output = io.StringIO()
+        with patch("sys.argv", ["meraki_lookup.py", "--version"]), \
+             patch("meraki_lookup.config.get_organization_name") as config, \
+             patch("meraki_lookup.credentials.get_or_prompt_api_key") as credentials, \
+             redirect_stdout(output):
+            self.assertEqual(main(), 0)
+        self.assertEqual(output.getvalue().strip(), "Meraki Lookup 2.0.0")
+        config.assert_not_called()
+        credentials.assert_not_called()
+
+    def test_mac_port_menu_opens_single_live_match_without_client_lookup(self) -> None:
+        self.dashboard.networks.getNetworkDevices.return_value = [
+            {"serial": "one", "name": "Switch", "productType": "switch"}
+        ]
+        self.dashboard.devices.createDeviceLiveToolsMacTable.return_value = {"macTableId": "job"}
+        self.dashboard.devices.getDeviceLiveToolsMacTable.return_value = {
+            "status": "complete",
+            "entries": [{"mac": "00:11:22:33:44:55", "port": "7", "vlanId": 10}],
+        }
+        self.dashboard.switch.getDeviceSwitchPorts.return_value = [{"portId": "7"}]
+        output = io.StringIO()
+        with patch("meraki_lookup.prompt_input", side_effect=["invalid", "001122334455"]), \
+             patch.object(MerakiLookup, "port_actions") as actions, \
+             patch("meraki_lookup.read_choice", side_effect=["5", "0"]), redirect_stdout(output):
+            self.assertFalse(run_network_menu(self.dashboard, {"id": "network"}, "test-key"))
+        actions.assert_called_once_with("one", "7")
+        self.dashboard.devices.createDeviceLiveToolsMacTable.assert_called_once_with(
+            "one", mac="00:11:22:33:44:55"
+        )
+        self.dashboard.networks.getNetworkClients.assert_not_called()
+        self.assertIn("Enter a full 12-digit MAC address", output.getvalue())
+        self.assertIn("may be an uplink", output.getvalue())
+
+    def test_mac_port_lookup_requires_selection_for_multiple_matches(self) -> None:
+        self.dashboard.networks.getNetworkDevices.return_value = [
+            {"serial": "one", "productType": "switch"},
+            {"serial": "two", "productType": "switch"},
+        ]
+        self.dashboard.devices.createDeviceLiveToolsMacTable.side_effect = [
+            {"macTableId": "job1"}, {"macTableId": "job2"}
+        ]
+        self.dashboard.devices.getDeviceLiveToolsMacTable.side_effect = [
+            {"status": "complete", "entries": [{"mac": "00:11:22:33:44:55", "port": "1"}]},
+            {"status": "complete", "entries": [{"mac": "00:11:22:33:44:55", "port": "2"}]},
+        ]
+        self.dashboard.switch.getDeviceSwitchPorts.return_value = [{"portId": "2"}]
+        output = io.StringIO()
+        with patch("meraki_lookup.prompt_input", return_value="00:11:22:33:44:55"), \
+             patch("meraki_lookup.read_choice", return_value="2"), \
+             patch.object(self.lookup, "port_actions") as actions, redirect_stdout(output):
+            self.lookup.locate_mac_port()
+        actions.assert_called_once_with("two", "2")
+        self.assertIn("MAC-table matches", output.getvalue())
+        self.assertIn("some may be uplinks", output.getvalue())
+
+    def test_mac_port_lookup_does_not_guess_interface_or_open_on_no_match(self) -> None:
+        self.dashboard.networks.getNetworkDevices.return_value = [
+            {"serial": "one", "productType": "switch"}
+        ]
+        self.dashboard.devices.createDeviceLiveToolsMacTable.return_value = {"macTableId": "job"}
+        self.dashboard.switch.getDeviceSwitchPorts.return_value = [{"portId": "9"}]
+        for entries in [
+            [{"mac": "00:11:22:33:44:55", "port": "Tw1/0/9"}],
+            [],
+        ]:
+            with self.subTest(entries=entries):
+                self.lookup.refresh_cached_data()
+                self.dashboard.devices.getDeviceLiveToolsMacTable.return_value = {
+                    "status": "complete", "entries": entries,
+                }
+                output = io.StringIO()
+                with patch("meraki_lookup.prompt_input", return_value="00:11:22:33:44:55"), \
+                     patch.object(self.lookup, "port_actions") as actions, redirect_stdout(output):
+                    self.lookup.locate_mac_port()
+                actions.assert_not_called()
+                expected = "could not be matched exactly" if entries else "No MAC-table matches"
+                self.assertIn(expected, output.getvalue())
 
 
 if __name__ == "__main__":

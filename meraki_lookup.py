@@ -1,5 +1,4 @@
 import ipaddress
-import os
 import re
 import sys
 import time
@@ -12,7 +11,8 @@ import credentials
 import config
 
 
-CLIENT_SEARCH_TIMESPAN = 31 * 24 * 60 * 60
+__version__ = "2.0.0"
+CLIENT_SEARCH_TIMESPAN: int = 31 * 24 * 60 * 60
 
 
 class _OrganizationsAPI(Protocol):
@@ -111,7 +111,7 @@ class _MerakiSDK(Protocol):
     ) -> _Dashboard: ...
 
 
-_meraki_sdk = cast(_MerakiSDK, import_module("meraki"))
+_meraki_sdk: _MerakiSDK = cast(_MerakiSDK, import_module("meraki"))
 
 
 class _QuitRequested(Exception):
@@ -209,7 +209,7 @@ class MerakiLookup:
         self._live_tool_dashboard: _Dashboard | None = None
         self._api_key = api_key
         self.network = network
-        self.network_id = network["id"]
+        self.network_id: str = network["id"]
         self._devices: list[dict[str, Any]] | None = None
         self._ports: dict[str, list[dict[str, Any]]] = {}
         self._clients: dict[tuple[str, str, int | None], list[dict[str, Any]]] = {}
@@ -1100,6 +1100,69 @@ class MerakiLookup:
             print("[*] No MAC-table matches were returned; this does not prove the device is disconnected.")
         return matches
 
+    def open_live_mac_port(
+        self, switch: dict[str, Any], entry: dict[str, Any], *, direct: bool
+    ) -> None:
+        serial = str(switch["serial"])
+        interface = str(entry["port"])
+        print(
+            f"\nLive MAC-table observation on {self.switch_name(serial)} "
+            f"({serial}) | Interface: {interface} | "
+            f"VLAN: {entry.get('vlanId', 'N/A')} | MAC: {entry['mac']}"
+        )
+        print("[!] This may be an uplink, not the device's physical access port.")
+        try:
+            matching_ports = [
+                port for port in self.get_ports(serial)
+                if str(port.get("portId")) == interface
+            ]
+        except _meraki_sdk.APIError as error:
+            print(f"[!] Could not retrieve switch ports for {serial}: {error}")
+            return
+        if len(matching_ports) != 1:
+            print(
+                "[!] The interface could not be matched exactly to a switch "
+                "port ID; verify it in Dashboard before taking action."
+            )
+            return
+        if direct:
+            self.port_actions(serial, interface)
+        else:
+            self.offer_port_actions(serial, interface)
+
+    def locate_mac_port(self) -> None:
+        while True:
+            query = prompt_input(
+                "\nEnter a full MAC address to locate its switch port "
+                "(blank to return): "
+            ).strip()
+            if not query:
+                return
+            mac = full_mac_address(query)
+            if mac is None:
+                print("[!] Enter a full 12-digit MAC address.")
+                continue
+            break
+
+        matches = self.search_live_mac_table(mac)
+        if not matches:
+            return
+        if len(matches) == 1:
+            self.open_live_mac_port(*matches[0], direct=True)
+            return
+
+        print("\nMAC-table matches (some may be uplinks):")
+        for index, (switch, entry) in enumerate(matches, start=1):
+            print(
+                f"  {index}. {switch.get('name') or switch['serial']} "
+                f"({switch['serial']}) | Interface {entry['port']} | "
+                f"VLAN {entry.get('vlanId', 'N/A')}"
+            )
+        choices = {"0", *(str(index) for index in range(1, len(matches) + 1))}
+        selection = read_choice("Select a match, or 0 to return: ", choices)
+        if selection != "0":
+            self.open_live_mac_port(*matches[int(selection) - 1], direct=True)
+
     def lookup(self) -> None:
         while True:
             query = prompt_input(
@@ -1233,25 +1296,7 @@ class MerakiLookup:
                     f"Serial: {record.get('serial') or 'N/A'}"
                 )
             elif kind == "mac_table" and detail is not None:
-                serial = str(record["serial"])
-                interface = str(detail["port"])
-                print(
-                    f"\nLive MAC-table observation on {self.switch_name(serial)} "
-                    f"({serial}) | Interface: {interface} | "
-                    f"VLAN: {detail.get('vlanId', 'N/A')} | MAC: {detail['mac']}"
-                )
-                print("[!] This may be an uplink, not the device's physical access port.")
-                matching_ports = [
-                    port for port in self.get_ports(serial)
-                    if str(port.get("portId")) == interface
-                ]
-                if len(matching_ports) == 1:
-                    self.offer_port_actions(serial, interface)
-                else:
-                    print(
-                        "[!] The interface could not be matched exactly to a switch "
-                        "port ID; verify it in Dashboard before taking action."
-                    )
+                self.open_live_mac_port(record, detail, direct=False)
             elif detail is not None:
                 serial = str(record["serial"])
                 port_id = str(detail.get("portId"))
@@ -1340,9 +1385,10 @@ def run_network_menu(
         print("2. Bulk IP lookup")
         print("3. View/filter VLANs")
         print("4. Select another network")
+        print("5. Locate a switch port by MAC address")
         print("0. Exit")
         choice = read_choice(
-            "Select an action: ", {"0", "1", "2", "3", "4"}
+            "Select an action: ", {"0", "1", "2", "3", "4", "5"}
         )
         if choice == "0":
             return False
@@ -1355,6 +1401,8 @@ def run_network_menu(
             lookup.bulk_ip_lookup()
         elif choice == "3":
             lookup.list_vlans()
+        elif choice == "5":
+            lookup.locate_mac_port()
 
 
 def choose_port_action(lookup: MerakiLookup, action: str) -> None:
@@ -1410,6 +1458,10 @@ def choose_port_action(lookup: MerakiLookup, action: str) -> None:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--version"]:
+        print(f"Meraki Lookup {__version__}")
+        return 0
+
     try:
         # Try to get organization name from config
         org_name = config.get_organization_name()

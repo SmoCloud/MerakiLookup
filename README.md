@@ -119,6 +119,19 @@ chmod +x build.sh && ./build.sh
 3. No login prompt needed
 4. Connects to Meraki Dashboard
 
+Run `MerakiLookup --version` (or `python meraki_lookup.py --version`) to display
+the application version without connecting to Dashboard.
+
+### Locate a switch port by MAC
+Select a network, then choose **Locate a switch port by MAC address**. Enter a
+full MAC address to search the live MAC table on each switch in that network.
+This does not require the device to have an IP address. A single exact port
+match opens the port menu; for multiple observations, select one to inspect.
+Observations can include uplinks, and an interface name that cannot be matched
+exactly to a Dashboard port ID must be verified in Dashboard. Failed switches
+are reported, and no match does not prove a device is disconnected: the switch
+must have learned the MAC, and learned entries can age out.
+
 ### Reconfigure Anytime
 1. Run `python setup_credentials.py` again
 2. Update organization name and/or API key

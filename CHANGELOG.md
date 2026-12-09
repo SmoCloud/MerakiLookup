@@ -1,5 +1,10 @@
 # Changelog - Multi-Platform Update
 
+## Updates to 2.0.0 - 2026-12-09
+
+- Added a dedicated live switch-port lookup by MAC address, without requiring an IP address
+- Added `--version` to display the application version
+
 ## [2.0.0] - 2026-12-03
 
 ### Major Changes
