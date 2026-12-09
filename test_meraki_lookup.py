@@ -155,8 +155,27 @@ class LookupTests(unittest.TestCase):
             "one", mac="00:11:22:33:44:55"
         )
         self.dashboard.networks.getNetworkClients.assert_not_called()
-        self.assertIn("Enter a full 12-digit MAC address", output.getvalue())
+        self.assertIn("Enter at least 4 hex digits", output.getvalue())
         self.assertIn("may be an uplink", output.getvalue())
+
+    def test_mac_port_lookup_matches_partial_mac_locally(self) -> None:
+        self.dashboard.networks.getNetworkDevices.return_value = [
+            {"serial": "one", "productType": "switch"}
+        ]
+        self.dashboard.devices.createDeviceLiveToolsMacTable.return_value = {"macTableId": "job"}
+        self.dashboard.devices.getDeviceLiveToolsMacTable.return_value = {
+            "status": "complete",
+            "entries": [
+                {"mac": "00:11:22:33:44:55", "port": "7"},
+                {"mac": "00:11:22:33:99:99", "port": "8"},
+            ],
+        }
+        self.dashboard.switch.getDeviceSwitchPorts.return_value = [{"portId": "7"}]
+        with patch("meraki_lookup.prompt_input", side_effect=["44", "44:55"]), \
+             patch.object(self.lookup, "port_actions") as actions, redirect_stdout(io.StringIO()):
+            self.lookup.locate_mac_port()
+        actions.assert_called_once_with("one", "7")
+        self.dashboard.devices.createDeviceLiveToolsMacTable.assert_called_once_with("one")
 
     def test_mac_port_lookup_requires_selection_for_multiple_matches(self) -> None:
         self.dashboard.networks.getNetworkDevices.return_value = [

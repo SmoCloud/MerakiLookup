@@ -160,6 +160,13 @@ def full_mac_address(value: str) -> str | None:
     return ":".join(mac[index:index + 2] for index in range(0, 12, 2)).lower()
 
 
+def mac_fragment(value: str) -> str | None:
+    if not re.fullmatch(r"[0-9a-fA-F]{2}(?:[0-9a-fA-F:.-]*[0-9a-fA-F])?", value):
+        return None
+    fragment = normalize_mac(value)
+    return fragment if 4 <= len(fragment) <= 12 else None
+
+
 def is_mac_randomized(mac: str | None) -> bool:
     clean_mac = normalize_mac(mac or "")
     return len(clean_mac) >= 2 and clean_mac[1] in "26AE"
@@ -1044,6 +1051,9 @@ class MerakiLookup:
     def search_live_mac_table(
         self, mac: str
     ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        """Search by a full MAC (filtered by Meraki) or a partial MAC (filtered locally)."""
+        full_mac = full_mac_address(mac)
+        wanted = normalize_mac(mac)
         switches = self.get_switches()
         if not switches:
             print("[!] No switches are available for the live MAC-table search.")
@@ -1065,7 +1075,8 @@ class MerakiLookup:
             print(f"[*] Checking {switch.get('name') or serial} ({serial})...")
             try:
                 creation = _api_record(
-                    dashboard.devices.createDeviceLiveToolsMacTable(serial, mac=mac),
+                    dashboard.devices.createDeviceLiveToolsMacTable(serial, mac=full_mac)
+                    if full_mac else dashboard.devices.createDeviceLiveToolsMacTable(serial),
                     "MAC table job",
                 )
                 job_id = creation.get("macTableId")
@@ -1088,7 +1099,7 @@ class MerakiLookup:
                     interface = entry.get("port")
                     if not isinstance(entry_mac, str) or not isinstance(interface, str) or not interface:
                         raise TypeError("MAC table entry is missing its MAC address or interface.")
-                    if normalize_mac(entry_mac) == normalize_mac(mac):
+                    if wanted in normalize_mac(entry_mac):
                         matches.append((switch, entry))
             except (_meraki_sdk.APIError, TimeoutError, TypeError) as error:
                 print(f"[!] Could not check MAC table on {serial}: {error}")
@@ -1133,14 +1144,15 @@ class MerakiLookup:
     def locate_mac_port(self) -> None:
         while True:
             query = prompt_input(
-                "\nEnter a full MAC address to locate its switch port "
-                "(blank to return): "
+                "\nEnter the MAC address of the device plugged into the port "
+                "(full or partial, at least 4 hex digits, e.g. the last 4; "
+                "blank to return): "
             ).strip()
             if not query:
                 return
-            mac = full_mac_address(query)
+            mac = full_mac_address(query) or mac_fragment(query)
             if mac is None:
-                print("[!] Enter a full 12-digit MAC address.")
+                print("[!] Enter at least 4 hex digits of the MAC address.")
                 continue
             break
 
@@ -1156,7 +1168,7 @@ class MerakiLookup:
             print(
                 f"  {index}. {switch.get('name') or switch['serial']} "
                 f"({switch['serial']}) | Interface {entry['port']} | "
-                f"VLAN {entry.get('vlanId', 'N/A')}"
+                f"VLAN {entry.get('vlanId', 'N/A')} | MAC {entry['mac']}"
             )
         choices = {"0", *(str(index) for index in range(1, len(matches) + 1))}
         selection = read_choice("Select a match, or 0 to return: ", choices)

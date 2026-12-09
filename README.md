@@ -123,8 +123,11 @@ Run `MerakiLookup --version` (or `python meraki_lookup.py --version`) to display
 the application version without connecting to Dashboard.
 
 ### Locate a switch port by MAC
-Select a network, then choose **Locate a switch port by MAC address**. Enter a
-full MAC address to search the live MAC table on each switch in that network.
+Select a network, then choose **Locate a switch port by MAC address**. Enter the
+MAC address of the device plugged into the port, either in full or partially
+(at least 4 hex digits, such as the last 4; separators are optional), to search
+the live MAC table on each switch in that network. Partial searches match
+anywhere in the MAC and may return several devices.
 This does not require the device to have an IP address. A single exact port
 match opens the port menu; for multiple observations, select one to inspect.
 Observations can include uplinks, and an interface name that cannot be matched
