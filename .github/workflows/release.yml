@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Verify tag matches application and installer versions
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $appVersion = (Select-String -Path meraki_lookup.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
+          $installerVersion = (Select-String -Path installer.iss -Pattern '#define MyAppVersion "(.+)"').Matches[0].Groups[1].Value
+          if ($tagVersion -ne $appVersion -or $tagVersion -ne $installerVersion) {
+            throw "Version mismatch: tag=$tagVersion, meraki_lookup.py=$appVersion, installer.iss=$installerVersion"
+          }
+
+      - name: Run tests
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest test_meraki_lookup
+
+      - name: Build executable
+        run: ./build.ps1
+
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build installer
+        run: ./build-installer.ps1
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/MerakiLookup-Setup.exe `
+            --verify-tag --title "Meraki Lookup ${{ github.ref_name }}" --generate-notes

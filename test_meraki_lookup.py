@@ -1,11 +1,14 @@
+import hashlib
 import io
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import MagicMock, patch
 
 from meraki_lookup import (
-    CLIENT_SEARCH_TIMESPAN, MerakiLookup, full_mac_address, main, run_network_menu,
+    CLIENT_SEARCH_TIMESPAN, MerakiLookup, __version__, full_mac_address, main, run_network_menu,
 )
+
+import updater
 
 
 class LookupTests(unittest.TestCase):
@@ -131,7 +134,7 @@ class LookupTests(unittest.TestCase):
              patch("meraki_lookup.credentials.get_or_prompt_api_key") as credentials, \
              redirect_stdout(output):
             self.assertEqual(main(), 0)
-        self.assertEqual(output.getvalue().strip(), "Meraki Lookup 2.0.0")
+        self.assertEqual(output.getvalue().strip(), f"Meraki Lookup {__version__}")
         config.assert_not_called()
         credentials.assert_not_called()
 
@@ -221,6 +224,75 @@ class LookupTests(unittest.TestCase):
                 actions.assert_not_called()
                 expected = "could not be matched exactly" if entries else "No MAC-table matches"
                 self.assertIn(expected, output.getvalue())
+
+
+def _release(tag: str = "v2.2.0", **overrides: object) -> dict[str, object]:
+    release: dict[str, object] = {
+        "tag_name": tag,
+        "html_url": "https://github.com/SmoCloud/MerakiLookup/releases/tag/" + tag,
+        "assets": [{
+            "name": "MerakiLookup-Setup.exe",
+            "browser_download_url": "https://github.com/SmoCloud/MerakiLookup/releases/download/x/MerakiLookup-Setup.exe",
+            "digest": "sha256:" + "ab" * 32,
+        }],
+    }
+    release.update(overrides)
+    return release
+
+
+class UpdaterTests(unittest.TestCase):
+    def test_only_strictly_newer_stable_releases_are_offered(self) -> None:
+        self.assertIsNotNone(updater.parse_release(_release("v2.10.0"), "2.9.0"))
+        self.assertIsNone(updater.parse_release(_release("v2.1.0"), "2.1.0"))
+        self.assertIsNone(updater.parse_release(_release("v2.0.0"), "2.1.0"))
+        self.assertIsNone(updater.parse_release(_release(prerelease=True), "2.1.0"))
+        self.assertIsNone(updater.parse_release(_release("latest"), "2.1.0"))
+
+    def test_installer_from_untrusted_host_is_ignored(self) -> None:
+        assets = [{
+            "name": "MerakiLookup-Setup.exe",
+            "browser_download_url": "https://evil.example/MerakiLookup-Setup.exe",
+            "digest": "sha256:" + "ab" * 32,
+        }]
+        release = updater.parse_release(_release(assets=assets), "2.1.0")
+        assert release is not None
+        self.assertIsNone(release.installer_url)
+
+    def test_network_failure_does_not_block_startup(self) -> None:
+        with patch("updater.urllib.request.urlopen", side_effect=OSError("offline")):
+            self.assertFalse(updater.check_for_update("2.1.0", ask=lambda _: "y"))
+
+    def test_declining_update_continues(self) -> None:
+        release = updater.parse_release(_release(), "2.1.0")
+        with patch("updater.fetch_latest_release", return_value=release), \
+             patch("updater._can_self_update", return_value=True), \
+             patch("updater.download_installer") as download, redirect_stdout(io.StringIO()):
+            self.assertFalse(updater.check_for_update("2.1.0", ask=lambda _: ""))
+        download.assert_not_called()
+
+    def test_accepting_update_launches_installer_and_exits(self) -> None:
+        release = updater.parse_release(_release(), "2.1.0")
+        with patch("updater.fetch_latest_release", return_value=release), \
+             patch("updater._can_self_update", return_value=True), \
+             patch("updater.download_installer", return_value="setup.exe"), \
+             patch("updater.subprocess.Popen") as popen, redirect_stdout(io.StringIO()):
+            self.assertTrue(updater.check_for_update("2.1.0", ask=lambda _: "y"))
+        popen.assert_called_once_with(["setup.exe"])
+
+    def test_checksum_mismatch_is_rejected(self) -> None:
+        release = updater.parse_release(_release(), "2.1.0")
+        assert release is not None
+        response = io.BytesIO(b"tampered")
+        with patch("updater.urllib.request.urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                updater.download_installer(release)
+        self.assertNotEqual(hashlib.sha256(b"tampered").hexdigest(), release.installer_sha256)
+
+    def test_skip_environment_variable_disables_check(self) -> None:
+        with patch.dict("os.environ", {updater.SKIP_ENVIRONMENT_VARIABLE: "1"}), \
+             patch("updater.fetch_latest_release") as fetch:
+            self.assertFalse(updater.check_for_update("2.1.0"))
+        fetch.assert_not_called()
 
 
 if __name__ == "__main__":

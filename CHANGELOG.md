@@ -1,5 +1,12 @@
 # Changelog - Multi-Platform Update
 
+## Updates to 2.1.0 - 2026-12-09
+
+- Added an update check on launch against the latest GitHub Release. If a newer
+  version exists, the user can update now or continue without updating.
+- Added `--no-update-check` and the `MERAKI_LOOKUP_SKIP_UPDATE_CHECK` environment
+  variable to skip the check.
+
 ## Updates to 2.0.0 - 2026-12-09
 
 - Added a dedicated live switch-port lookup by MAC address, without requiring an IP address

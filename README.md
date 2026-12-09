@@ -122,6 +122,27 @@ chmod +x build.sh && ./build.sh
 Run `MerakiLookup --version` (or `python meraki_lookup.py --version`) to display
 the application version without connecting to Dashboard.
 
+### Updates
+On each launch Meraki Lookup checks the latest [GitHub Release](https://github.com/SmoCloud/MerakiLookup/releases)
+(3-second timeout; failures are silent). If a newer version exists you can update
+now or continue without updating. On the Windows installed build, choosing
+update downloads `MerakiLookup-Setup.exe`, verifies its SHA-256 digest against
+the value GitHub reports for the release asset, starts the installer, and exits.
+Other platforms are shown the release page link. Skip the check with
+`--no-update-check` or by setting `MERAKI_LOOKUP_SKIP_UPDATE_CHECK=1`.
+
+Release steps: bump `__version__` in `meraki_lookup.py` and `MyAppVersion` in
+`installer.iss` to the same value, commit, then push a matching tag:
+
+```bash
+git tag v2.2.0 && git push origin v2.2.0
+```
+
+The `Release` workflow (`.github/workflows/release.yml`) fails if the tag and
+the two versions differ, runs the tests, builds the Windows exe and installer,
+and publishes a GitHub Release with `MerakiLookup-Setup.exe` attached (the asset
+name must stay `MerakiLookup-Setup.exe`, since the update check looks for it).
+
 ### Locate a switch port by MAC
 Select a network, then choose **Locate a switch port by MAC address**. Enter the
 MAC address of the device plugged into the port, either in full or partially

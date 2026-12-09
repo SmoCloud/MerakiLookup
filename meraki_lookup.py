@@ -9,9 +9,10 @@ from typing import Any, Protocol, TypedDict, cast
 
 import credentials
 import config
+import updater
 
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 CLIENT_SEARCH_TIMESPAN: int = 31 * 24 * 60 * 60
 
 
@@ -1472,6 +1473,9 @@ def choose_port_action(lookup: MerakiLookup, action: str) -> None:
 def main() -> int:
     if sys.argv[1:] == ["--version"]:
         print(f"Meraki Lookup {__version__}")
+        return 0
+
+    if "--no-update-check" not in sys.argv[1:] and updater.check_for_update(__version__):
         return 0
 
     try:
