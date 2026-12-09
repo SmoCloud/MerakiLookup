@@ -65,7 +65,7 @@ python3 meraki_lookup.py
 
 # 4. Build standalone executable (optional)
 chmod +x build.sh && ./build.sh
-./dist/MerakiLookup
+./build/linux/dist/MerakiLookup
 ```
 
 ## 🔐 Security Highlights
@@ -138,10 +138,12 @@ Release steps: bump `__version__` in `meraki_lookup.py` and `MyAppVersion` in
 git tag v2.2.0 && git push origin v2.2.0
 ```
 
-The `Release` workflow (`.github/workflows/release.yml`) fails if the tag and
-the two versions differ, runs the tests, builds the Windows exe and installer,
-and publishes a GitHub Release with `MerakiLookup-Setup.exe` attached (the asset
-name must stay `MerakiLookup-Setup.exe`, since the update check looks for it).
+The `Release` workflow (`.github/workflows/release.yml`) checks the versions,
+runs tests and builds on Windows and Linux, then publishes both assets together:
+
+- `MerakiLookup-Setup.exe`: Windows installer (the updater requires this name).
+- `MerakiLookup-linux-x86_64.tar.gz`: Linux x86-64 executable, built on Ubuntu
+  22.04 (requires glibc 2.35 or later). Extract it and run `./MerakiLookup`.
 
 ### Locate a switch port by MAC
 Select a network, then choose **Locate a switch port by MAC address**. Enter the

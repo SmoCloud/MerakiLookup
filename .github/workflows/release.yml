@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -47,10 +47,57 @@ jobs:
       - name: Build installer
         run: ./build-installer.ps1
 
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/MerakiLookup-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run tests
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest test_meraki_lookup
+
+      - name: Build and package Linux executable
+        run: |
+          bash ./build.sh
+          ./build/linux/dist/MerakiLookup --version
+          tar -czf MerakiLookup-linux-x86_64.tar.gz -C build/linux/dist MerakiLookup
+
+      - name: Upload Linux executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-executable
+          path: MerakiLookup-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/MerakiLookup-Setup.exe `
-            --verify-tag --title "Meraki Lookup ${{ github.ref_name }}" --generate-notes
+          gh release create "$RELEASE_TAG" \
+            release-assets/MerakiLookup-Setup.exe \
+            release-assets/MerakiLookup-linux-x86_64.tar.gz \
+            --verify-tag --title "Meraki Lookup $RELEASE_TAG" --generate-notes

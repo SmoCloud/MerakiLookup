@@ -1,5 +1,5 @@
 #define MyAppName "Meraki Lookup"
-#define MyAppVersion "2.1.2"
+#define MyAppVersion "2.1.3"
 #define MyAppExeName "MerakiLookup.exe"
 
 [Setup]
