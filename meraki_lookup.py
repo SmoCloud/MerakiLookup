@@ -12,7 +12,7 @@ import config
 import updater
 
 
-__version__ = "2.1.0"
+__version__ = "2.1.2"
 CLIENT_SEARCH_TIMESPAN: int = 31 * 24 * 60 * 60
 
 
